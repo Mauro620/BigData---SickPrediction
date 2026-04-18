@@ -1,0 +1,49 @@
+services:
+  cancer-detection:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cancer_detection_app
+    ports:
+      - "7860:7860"       # Gradio UI
+    volumes:
+      - ./data:/app/data                   # Dataset de imágenes
+      - ./modelo_cancer.h5:/app/modelo_cancer.h5  # Modelo entrenado (si existe)
+      - ~/.kaggle:/root/.kaggle:ro         # Credenciales Kaggle (solo lectura)
+    environment:
+      - TWILIO_ACCOUNT_SID=${TWILIO_ACCOUNT_SID}
+      - TWILIO_AUTH_TOKEN=${TWILIO_AUTH_TOKEN}
+      - TWILIO_FROM_NUMBER=${TWILIO_FROM_NUMBER}
+      - TWILIO_TO_NUMBER=${TWILIO_TO_NUMBER}
+    deploy:
+      resources:
+        limits:
+          memory: 8g
+        reservations:
+          memory: 4g
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:7860"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+
+  # Servicio separado solo para entrenar el modelo
+  # Ejecutar con: docker compose run --rm trainer
+  trainer:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: cancer_trainer
+    command: python train_model.py
+    volumes:
+      - ./data:/app/data
+      - .:/app/output                      # Guarda modelo_cancer.h5 en el host
+      - ~/.kaggle:/root/.kaggle:ro
+    deploy:
+      resources:
+        limits:
+          memory: 8g
+    profiles:
+      - train                              # Solo se levanta con --profile train

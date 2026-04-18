@@ -1,0 +1,7 @@
+data/
+modelo_cancer.h5
+training_history.png
+confusion_matrix.png
+__pycache__/
+*.pyc
+.env
